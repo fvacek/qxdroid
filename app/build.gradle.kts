@@ -1,10 +1,23 @@
 import com.android.build.api.dsl.ApplicationExtension
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Password of the qxqx.org cloud broker, never commit it.
+// Lookup order: -PqxqxPassword=..., ~/.gradle/gradle.properties, local.properties (qxqxPassword=...), env QXQX_PASSWORD
+val qxqxPassword: String = providers.gradleProperty("qxqxPassword").orNull
+    ?: rootProject.file("local.properties").takeIf { it.exists() }?.let { file ->
+        Properties().apply { file.inputStream().use { load(it) } }.getProperty("qxqxPassword")
+    }
+    ?: providers.environmentVariable("QXQX_PASSWORD").orNull
+    ?: ""
+
+fun String.toBuildConfigString(): String =
+    "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 configure<ApplicationExtension> {
     namespace = "org.qxqx.qxdroid"
@@ -18,6 +31,8 @@ configure<ApplicationExtension> {
         versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "QXQX_PASSWORD", qxqxPassword.toBuildConfigString())
     }
 
     buildTypes {

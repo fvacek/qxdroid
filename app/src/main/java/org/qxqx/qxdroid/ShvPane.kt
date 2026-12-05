@@ -13,6 +13,11 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +53,7 @@ fun ShvPane(
     var user by remember { mutableStateOf(connectionParams.user) }
     var password by remember { mutableStateOf(connectionParams.password) }
     var apiToken by remember { mutableStateOf(connectionParams.apiToken) }
+    var preset by remember { mutableStateOf(connectionParams.preset) }
     var postUrl by remember { mutableStateOf(httpPostParams.url) }
     var postEnabled by remember { mutableStateOf(httpPostParams.enabled) }
 
@@ -57,6 +63,7 @@ fun ShvPane(
         user = connectionParams.user
         password = connectionParams.password
         apiToken = connectionParams.apiToken
+        preset = connectionParams.preset
     }
 
     LaunchedEffect(httpPostParams) {
@@ -118,33 +125,53 @@ fun ShvPane(
             )
         }
         if (connectionStatus !is ConnectionStatus.Connected) {
-            OutlinedTextField(
-                value = host,
-                onValueChange = { host = it },
-                label = { Text("Host") },
+            PresetDropdown(
+                selected = preset,
+                onPresetSelected = { selected ->
+                    preset = selected
+                    if (selected != null && !selected.hasFixedConnection) {
+                        host = selected.host
+                        port = selected.port
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = postQxEnabled
             )
-            OutlinedTextField(
-                value = port,
-                onValueChange = { port = it },
-                label = { Text("Port") },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = postQxEnabled
-            )
-            OutlinedTextField(
-                value = user,
-                onValueChange = { user = it },
-                label = { Text("User") },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = postQxEnabled
-            )
-            PasswordTextField(
-                value = password,
-                onValueChange = { password = it },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = postQxEnabled
-            )
+            if (preset?.hasFixedConnection != true) {
+                OutlinedTextField(
+                    value = host,
+                    onValueChange = {
+                        host = it
+                        preset = null
+                    },
+                    label = { Text("Host") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = postQxEnabled
+                )
+                OutlinedTextField(
+                    value = port,
+                    onValueChange = {
+                        port = it
+                        preset = null
+                    },
+                    label = { Text("Port") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = postQxEnabled
+                )
+                OutlinedTextField(
+                    value = user,
+                    onValueChange = { user = it },
+                    label = { Text("User") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = postQxEnabled
+                )
+                PasswordTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = postQxEnabled
+                )
+            }
             OutlinedTextField(
                 value = apiToken,
                 onValueChange = { apiToken = it },
@@ -154,7 +181,7 @@ fun ShvPane(
             )
             Button(
                 onClick = {
-                    val params = ShvConnectionParams(host, port, user, password, apiToken)
+                    val params = ShvConnectionParams(host, port, user, password, apiToken, preset)
                     viewModel.connect(params)
                 },
                 modifier = Modifier.align(Alignment.End),
@@ -170,6 +197,64 @@ fun ShvPane(
             ) {
                 Text("Disconnect")
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PresetDropdown(
+    selected: ShvConnectionPreset?,
+    onPresetSelected: (ShvConnectionPreset?) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded && enabled,
+        onExpandedChange = { if (enabled) expanded = it },
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = selected?.label ?: "Custom",
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            singleLine = true,
+            label = { Text("Preset") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled)
+        )
+        ExposedDropdownMenu(
+            expanded = expanded && enabled,
+            onDismissRequest = { expanded = false }
+        ) {
+            ShvConnectionPreset.entries.forEach { preset ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (preset.hasFixedConnection) preset.label
+                            else "${preset.label}  (${preset.host}:${preset.port})"
+                        )
+                    },
+                    onClick = {
+                        onPresetSelected(preset)
+                        expanded = false
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Custom") },
+                onClick = {
+                    onPresetSelected(null)
+                    expanded = false
+                },
+                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+            )
         }
     }
 }

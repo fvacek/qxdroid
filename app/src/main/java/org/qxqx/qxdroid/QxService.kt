@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.hardware.usb.UsbDeviceConnection
+import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
@@ -173,10 +174,14 @@ class QxService : Service() {
         }
     }
 
-    fun connectShv(params: ShvConnectionParams) {
+    fun connectShv(connectionParams: ShvConnectionParams) {
+        val params = connectionParams.effective()
         serviceScope.launch {
             try {
-                shvClient.connect("tcp://${params.host}:${params.port}?user=${params.user}&password=${params.password}")
+                shvClient.connect(
+                    "tcp://${params.host}:${params.port}" +
+                        "?user=${Uri.encode(params.user)}&password=${Uri.encode(params.password)}"
+                )
                 updateNotification("SHV Connected")
             } catch (e: Exception) {
                 Timber.e(e, "SHV connection failed")

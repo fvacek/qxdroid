@@ -43,6 +43,7 @@ class AppSettings(context: Context) {
         val USER = stringPreferencesKey("user")
         val PASSWORD = stringPreferencesKey("password")
         val API_TOKEN = stringPreferencesKey("apiToken")
+        val PRESET = stringPreferencesKey("preset")
         val HTTP_POST_URL = stringPreferencesKey("httpPostUrl")
         val HTTP_POST_ENABLED = booleanPreferencesKey("httpPostEnabled")
         val POST_QX_ENABLED = booleanPreferencesKey("postQxEnabled")
@@ -62,7 +63,10 @@ class AppSettings(context: Context) {
             port = prefs[ShvConnectionKeys.PORT] ?: "3755",
             user = prefs[ShvConnectionKeys.USER] ?: "test",
             password = prefs[ShvConnectionKeys.PASSWORD] ?: "test",
-            apiToken = prefs[ShvConnectionKeys.API_TOKEN] ?: "foo-bar"
+            apiToken = prefs[ShvConnectionKeys.API_TOKEN] ?: "foo-bar",
+            preset = prefs[ShvConnectionKeys.PRESET]?.let { name ->
+                ShvConnectionPreset.entries.firstOrNull { it.name == name }
+            }
         )
     }
 
@@ -89,10 +93,20 @@ class AppSettings(context: Context) {
 
     suspend fun saveConnectionParams(params: ShvConnectionParams) {
         shvConnectionDataStore.edit { prefs ->
-            prefs[ShvConnectionKeys.HOST] = params.host
-            prefs[ShvConnectionKeys.PORT] = params.port
-            prefs[ShvConnectionKeys.USER] = params.user
-            prefs[ShvConnectionKeys.PASSWORD] = params.password
+            val preset = params.preset
+            if (preset == null) {
+                prefs.remove(ShvConnectionKeys.PRESET)
+            } else {
+                prefs[ShvConnectionKeys.PRESET] = preset.name
+            }
+            // Fixed preset values (incl. build-time password) are never persisted,
+            // keep the user's custom values for switching back.
+            if (preset?.hasFixedConnection != true) {
+                prefs[ShvConnectionKeys.HOST] = params.host
+                prefs[ShvConnectionKeys.PORT] = params.port
+                prefs[ShvConnectionKeys.USER] = params.user
+                prefs[ShvConnectionKeys.PASSWORD] = params.password
+            }
             prefs[ShvConnectionKeys.API_TOKEN] = params.apiToken
         }
     }
