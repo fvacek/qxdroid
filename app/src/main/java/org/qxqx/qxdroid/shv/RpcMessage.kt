@@ -47,7 +47,10 @@ open class RpcMessage(
             }
             val mm = v.meta?: throw IllegalArgumentException("Invalid RPC message data, no meta")
             if (mm.get(Tag.RequestId.value) == null) {
-                throw IllegalArgumentException("Rpc signal not supported yet")
+                if (mm.get(Tag.Method.value) == null) {
+                    throw IllegalArgumentException("Invalid RPC message data, signal without method")
+                }
+                return RpcSignal(v)
             }
             if (mm.get(Tag.Method.value) == null) {
                 return RpcResponse(v)
@@ -72,10 +75,10 @@ open class RpcMessage(
     fun requestId(): Long? = getTag(Tag.RequestId)?.toInt()
     fun setRequestId(id: Long) = setTag(Tag.RequestId, RpcValue.Int(id))
 
-    fun shvPath(): String? = getTag(Tag.ShvPath)?.toString()
+    fun shvPath(): String? = getTag(Tag.ShvPath)?.asString()
     fun setShvPath(shvPath: String) = setTag(Tag.ShvPath, RpcValue.String(shvPath))
 
-    fun method(): String? = getTag(Tag.Method)?.toString()
+    fun method(): String? = getTag(Tag.Method)?.asString()
     fun setMethod(method: String) = setTag(Tag.Method, RpcValue.String(method))
 
     fun setParam(param: RpcValue?) = apply {
@@ -89,7 +92,7 @@ open class RpcMessage(
         }
     }
 
-    fun userId(): String? = getTag(Tag.UserId)?.toString()
+    fun userId(): String? = getTag(Tag.UserId)?.asString()
     fun setUserId(userId: String?) = setTag(Tag.UserId, userId?.let { RpcValue.String(it) })
 
     fun callerIds(): RpcValue? = getTag(Tag.CallerIds)
@@ -198,7 +201,7 @@ class RpcResponse(value: RpcValue) : RpcMessage(value) {
     fun error(): RpcError? {
         val errmap = value.toIMap()?.get(Key.Error.value)?.toIMap() ?: return null
         val code = errmap.get(ErrorKey.Code.value)?.toInt()?.toInt()
-        val message = errmap.get(ErrorKey.Message.value)?.toString()
+        val message = errmap.get(ErrorKey.Message.value)?.asString()
         return RpcError(RpcErrorCode.entries[code?: 0], message?: "Unknown error")
     }
 }

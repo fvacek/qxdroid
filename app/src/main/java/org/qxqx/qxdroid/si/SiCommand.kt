@@ -1,5 +1,6 @@
 package org.qxqx.qxdroid.si
 
+import org.qxqx.qxdroid.NO_TIME
 import org.qxqx.qxdroid.bytesFromHex
 import org.qxqx.qxdroid.shv.RpcValue
 import org.qxqx.qxdroid.timeToString
@@ -171,6 +172,25 @@ $punchesStr
 ---------------------------
 """
     }
+}
+
+/**
+ * Card readout in the qxeventd `eventctl:pushReadCard` `ReadCard` format.
+ * Times are milliseconds since midnight, times the card does not have are omitted.
+ */
+fun SiCard.toQxReadCard(): RpcValue {
+    fun millis(time: Int): RpcValue? = if (time == NO_TIME) null else RpcValue.Int(time * 1000L)
+    val card = mutableMapOf<String, RpcValue>("cardNumber" to RpcValue.Int(cardNumber))
+    millis(checkTime)?.let { card["checkTime"] = it }
+    millis(startTime)?.let { card["startTime"] = it }
+    millis(finishTime)?.let { card["finishTime"] = it }
+    // qxeventd requires a time for each punch, punches without time are not sent
+    card["punches"] = RpcValue.List(punches.mapNotNull { punch ->
+        millis(punch.time)?.let { time ->
+            RpcValue.Map(mapOf("code" to RpcValue.Int(punch.code.toLong()), "time" to time))
+        }
+    })
+    return RpcValue.Map(card)
 }
 
 data class GetSiCardResp(

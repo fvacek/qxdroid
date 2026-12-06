@@ -26,11 +26,14 @@ import kotlinx.coroutines.flow.collectLatest
 
 import kotlinx.coroutines.launch
 import org.qxqx.qxdroid.shv.RpcSignal
+import org.qxqx.qxdroid.shv.RpcValue
 import org.qxqx.qxdroid.shv.ShvClient
 import org.qxqx.qxdroid.si.UsbSerialPortManager
 import org.qxqx.qxdroid.si.SiDataFrame
 import org.qxqx.qxdroid.si.UsbSiProtocolDecoder
 import org.qxqx.qxdroid.si.SiReadOut
+import org.qxqx.qxdroid.si.SiCard
+import org.qxqx.qxdroid.si.toQxReadCard
 import org.qxqx.qxdroid.si.toSiRecCommand
 import org.qxqx.qxdroid.si.SiCardDetected
 import org.qxqx.qxdroid.si.SiCardRemoved
@@ -63,6 +66,9 @@ class QxService : Service() {
     // SHV related
     private val shvClient = ShvClient()
     val shvConnectionStatus = shvClient.connectionStatus
+
+    @Volatile
+    private var qxApiToken = ""
 
     private lateinit var appSettings: AppSettings
     @Volatile
@@ -176,6 +182,7 @@ class QxService : Service() {
 
     fun connectShv(connectionParams: ShvConnectionParams) {
         val params = connectionParams.effective()
+        qxApiToken = params.apiToken.trim()
         serviceScope.launch {
             try {
                 shvClient.connect(
@@ -238,6 +245,9 @@ class QxService : Service() {
         serviceScope.launch {
             _readOutEvents.emit(readOut)
             publishToShv(readOut)
+            if (readOut is SiReadOut.Card) {
+                pushReadCardToQx(readOut.card)
+            }
             postCard(readOut)
         }
     }
@@ -269,6 +279,26 @@ class QxService : Service() {
             } catch (e: Exception) {
                 Timber.e(e, "Failed to publish SiReadOut to SHV")
             }
+        }
+    }
+
+    /** Sends the card readout to qxeventd, which stores it in the event the API token belongs to. */
+    private suspend fun pushReadCardToQx(card: SiCard) {
+        val apiToken = qxApiToken
+        if (shvClient.connectionStatus.value !is ConnectionStatus.Connected || apiToken.isEmpty()) {
+            return
+        }
+        try {
+            val param = RpcValue.Map(
+                mapOf(
+                    "api_token" to RpcValue.String(apiToken),
+                    "card" to card.toQxReadCard(),
+                )
+            )
+            val result = shvClient.callShvMethod(EVENTCTL_SHV_PATH, "pushReadCard", param)
+            Timber.i("Pushed card ${card.cardNumber} to Qx event, result: ${result.toCpon()}")
+        } catch (e: Exception) {
+            Timber.e(e, "Failed to push card ${card.cardNumber} to Qx event")
         }
     }
 
@@ -311,5 +341,6 @@ class QxService : Service() {
     companion object {
         private const val CHANNEL_ID = "QxServiceChannel"
         private const val NOTIFICATION_ID = 1
+        private const val EVENTCTL_SHV_PATH = "qx/qxeventd/eventctl"
     }
 }

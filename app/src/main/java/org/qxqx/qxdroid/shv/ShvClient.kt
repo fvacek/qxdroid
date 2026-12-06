@@ -50,7 +50,8 @@ class ShvClient {
     private val connectLock = Mutex()
 
     // replay parameter controls how many past values new collectors receive when they start listening.
-    private val _messageFlow = MutableSharedFlow<RpcMessage>()
+    // Without a buffer tryEmit() drops every message while a collector is subscribed.
+    private val _messageFlow = MutableSharedFlow<RpcMessage>(extraBufferCapacity = 64)
     val messageFlow: SharedFlow<RpcMessage> = _messageFlow.asSharedFlow()
 
     // This map will hold deferred objects for pending requests.
@@ -163,7 +164,7 @@ class ShvClient {
         }
     }
 
-    private suspend fun callShvMethod(path: String, method: String, params: RpcValue? = null, userId: String? = null): RpcValue {
+    suspend fun callShvMethod(path: String, method: String, params: RpcValue? = null, userId: String? = null): RpcValue {
         val request = RpcRequest(path, method, params, userId)
         val requestId = request.requestId() ?: throw IllegalStateException("Request has no ID")
         val deferred = CompletableDeferred<RpcResponse>()
