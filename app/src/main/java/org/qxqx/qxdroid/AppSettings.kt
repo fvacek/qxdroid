@@ -30,6 +30,8 @@ data class HttpPostParams(
     val enabled: Boolean
 )
 
+const val DEFAULT_SENDER = "qxdroid"
+
 class AppSettings(context: Context) {
 
     // Reference to the connection DataStore
@@ -47,6 +49,7 @@ class AppSettings(context: Context) {
         val HTTP_POST_URL = stringPreferencesKey("httpPostUrl")
         val HTTP_POST_ENABLED = booleanPreferencesKey("httpPostEnabled")
         val POST_QX_ENABLED = booleanPreferencesKey("postQxEnabled")
+        val SENDER = stringPreferencesKey("sender")
     }
 
     private object SerialPortKeys {
@@ -72,6 +75,11 @@ class AppSettings(context: Context) {
 
     val postQxEnabled: Flow<Boolean> = shvConnectionDataStore.data.map { prefs ->
         prefs[ShvConnectionKeys.POST_QX_ENABLED] ?: true
+    }
+
+    /** Who sends the read cards to qxeventd, e.g. name of the reader, empty sends no sender. */
+    val sender: Flow<String> = shvConnectionDataStore.data.map { prefs ->
+        prefs[ShvConnectionKeys.SENDER] ?: DEFAULT_SENDER
     }
 
     val httpPostParams: Flow<HttpPostParams> = shvConnectionDataStore.data.map { prefs ->
@@ -114,6 +122,12 @@ class AppSettings(context: Context) {
     suspend fun savePostQxEnabled(enabled: Boolean) {
         shvConnectionDataStore.edit { prefs ->
             prefs[ShvConnectionKeys.POST_QX_ENABLED] = enabled
+        }
+    }
+
+    suspend fun saveSender(sender: String) {
+        shvConnectionDataStore.edit { prefs ->
+            prefs[ShvConnectionKeys.SENDER] = sender
         }
     }
 

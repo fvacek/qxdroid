@@ -217,7 +217,8 @@ class MainActivity : ComponentActivity() {
 fun QxDroidApp(
     siViewModel: SiViewModel = viewModel(),
     shvViewModel: ShvViewModel = viewModel(),
-    btViewModel: BtleReaderViewModel = viewModel()
+    btViewModel: BtleReaderViewModel = viewModel(),
+    profileViewModel: ProfileViewModel = viewModel()
 ) {
     var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.SI_READER) }
 
@@ -259,7 +260,10 @@ fun QxDroidApp(
                     )
                 }
                 AppDestinations.PROFILE -> {
-                    // Profile Pane could go here
+                    ProfilePane(
+                        viewModel = profileViewModel,
+                        modifier = Modifier.padding(innerPadding)
+                    )
                 }
             }
         }

@@ -80,6 +80,8 @@ class QxService : Service() {
     private var httpPostParams = HttpPostParams("", false)
     @Volatile
     private var postQxEnabled = true
+    @Volatile
+    private var sender = DEFAULT_SENDER
 
     inner class LocalBinder : Binder() {
         fun getService(): QxService = this@QxService
@@ -99,6 +101,11 @@ class QxService : Service() {
         serviceScope.launch {
             appSettings.postQxEnabled.collectLatest { enabled ->
                 postQxEnabled = enabled
+            }
+        }
+        serviceScope.launch {
+            appSettings.sender.collectLatest { value ->
+                sender = value.trim()
             }
         }
 
@@ -316,7 +323,11 @@ class QxService : Service() {
             val result = shvClient.callShvMethod(
                 EVENTCTL_SHV_PATH,
                 "pushReadCard",
-                card.toQxReadCard(),
+                // param is {card, sender}, the sender is optional
+                RpcValue.Map(buildMap {
+                    put("card", card.toQxReadCard())
+                    sender.takeIf { it.isNotEmpty() }?.let { put("sender", RpcValue.String(it)) }
+                }),
                 // the broker fills the user ID in
                 userId = "",
                 extraMetaData = mapOf(QX_API_TOKEN to RpcValue.String(apiToken)),

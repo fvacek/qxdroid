@@ -175,7 +175,7 @@ $punchesStr
 }
 
 /**
- * Card readout in the qxeventd `eventctl:pushReadCard` `ReadCard` format.
+ * Card readout in the qxeventd `ReadCard` format, the `card` field of the `eventctl:pushReadCard` param.
  * Times are milliseconds since midnight, times the card does not have are omitted.
  */
 fun SiCard.toQxReadCard(): RpcValue {
