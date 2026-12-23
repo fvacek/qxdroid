@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import org.qxqx.qxdroid.AppSettings
 import org.qxqx.qxdroid.ConnectionStatus
 import org.qxqx.qxdroid.HttpPostParams
+import org.qxqx.qxdroid.PublishLogEntry
 import org.qxqx.qxdroid.QxService
 import org.qxqx.qxdroid.ShvConnectionParams
 
@@ -46,8 +47,12 @@ class ShvViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = HttpPostParams("", false)
         )
 
+    private val _publishLog = MutableStateFlow<List<PublishLogEntry>>(emptyList())
+    val publishLog: StateFlow<List<PublishLogEntry>> = _publishLog.asStateFlow()
+
     private var qxService: QxService? = null
     private var connectionStatusJob: Job? = null
+    private var publishLogJob: Job? = null
 
     fun setService(service: QxService) {
         qxService = service
@@ -58,6 +63,14 @@ class ShvViewModel(application: Application) : AndroidViewModel(application) {
                 _connectionStatus.value = status
             }
         }
+        publishLogJob?.cancel()
+        publishLogJob = viewModelScope.launch {
+            service.publishLogEntries.collect { _publishLog.value = it }
+        }
+    }
+
+    fun clearPublishLog() {
+        qxService?.clearPublishLog()
     }
 
     fun savePostQxEnabled(enabled: Boolean) {

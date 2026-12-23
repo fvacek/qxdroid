@@ -40,7 +40,7 @@ enum class ShvConnectionPreset(
         label = "qxqx.org",
         host = "qxqx.org",
         port = "3755",
-        fixedUser = "qeservice",
+        fixedUser = "qxanonymous",
         fixedPassword = BuildConfig.QXQX_PASSWORD,
     ),
     LOCAL_EMULATOR("Emulator host", "10.0.2.2", "3755");

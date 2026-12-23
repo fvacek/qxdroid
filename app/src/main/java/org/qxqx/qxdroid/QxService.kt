@@ -70,9 +70,16 @@ class QxService : Service() {
     @Volatile
     private var qxApiToken = ""
 
+    private val publishLog = PublishLog()
+    val publishLogEntries = publishLog.entries
+
+    fun clearPublishLog() = publishLog.clear()
+
     private lateinit var appSettings: AppSettings
     @Volatile
     private var httpPostParams = HttpPostParams("", false)
+    @Volatile
+    private var postQxEnabled = true
 
     inner class LocalBinder : Binder() {
         fun getService(): QxService = this@QxService
@@ -87,6 +94,11 @@ class QxService : Service() {
         serviceScope.launch {
             appSettings.httpPostParams.collectLatest { params ->
                 httpPostParams = params
+            }
+        }
+        serviceScope.launch {
+            appSettings.postQxEnabled.collectLatest { enabled ->
+                postQxEnabled = enabled
             }
         }
 
@@ -230,11 +242,14 @@ class QxService : Service() {
                 val responseCode = connection.responseCode
                 if (responseCode !in 200..299) {
                     Timber.w("Posting card to $url failed with HTTP $responseCode")
+                    publishLog.error(LOG_HTTP, "Card ${readOut.card.cardNumber}: HTTP $responseCode from $url")
                 } else {
                     Timber.d("Posted card ${readOut.card.cardNumber} to $url")
+                    publishLog.info(LOG_HTTP, "Card ${readOut.card.cardNumber} posted, HTTP $responseCode")
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to post card to $url")
+                publishLog.error(LOG_HTTP, "Card ${readOut.card.cardNumber}: ${e.errorText()}")
             } finally {
                 connection?.disconnect()
             }
@@ -278,14 +293,23 @@ class QxService : Service() {
                 Timber.d("Published to SHV: $readOut")
             } catch (e: Exception) {
                 Timber.e(e, "Failed to publish SiReadOut to SHV")
+                publishLog.error(LOG_SHV, "Signal publish failed: ${e.errorText()}")
             }
         }
     }
 
     /** Sends the card readout to qxeventd, which stores it in the event the API token belongs to. */
     private suspend fun pushReadCardToQx(card: SiCard) {
+        if (!postQxEnabled) {
+            return
+        }
         val apiToken = qxApiToken
-        if (shvClient.connectionStatus.value !is ConnectionStatus.Connected || apiToken.isEmpty()) {
+        if (shvClient.connectionStatus.value !is ConnectionStatus.Connected) {
+            publishLog.error(LOG_QX, "Card ${card.cardNumber} not pushed: not connected")
+            return
+        }
+        if (apiToken.isEmpty()) {
+            publishLog.error(LOG_QX, "Card ${card.cardNumber} not pushed: API token is empty")
             return
         }
         try {
@@ -298,8 +322,10 @@ class QxService : Service() {
                 extraMetaData = mapOf(QX_API_TOKEN to RpcValue.String(apiToken)),
             )
             Timber.i("Pushed card ${card.cardNumber} to Qx event, result: ${result.toCpon()}")
+            publishLog.info(LOG_QX, "Card ${card.cardNumber} pushed, result: ${result.toCpon()}")
         } catch (e: Exception) {
             Timber.e(e, "Failed to push card ${card.cardNumber} to Qx event")
+            publishLog.error(LOG_QX, "Card ${card.cardNumber}: ${e.errorText()}")
         }
     }
 
@@ -339,7 +365,12 @@ class QxService : Service() {
         serviceScope.cancel()
     }
 
+    private fun Exception.errorText(): String = message ?: javaClass.simpleName
+
     companion object {
+        private const val LOG_SHV = "SHV"
+        private const val LOG_QX = "Qx"
+        private const val LOG_HTTP = "HTTP"
         private const val CHANNEL_ID = "QxServiceChannel"
         private const val NOTIFICATION_ID = 1
         private const val EVENTCTL_SHV_PATH = "qx/qxeventd/eventctl"

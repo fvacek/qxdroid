@@ -7,11 +7,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,7 +44,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import org.qxqx.qxdroid.shv.ShvViewModel
 
 @Composable
@@ -47,6 +60,16 @@ fun ShvPane(
     val connectionParams by viewModel.connectionParams.collectAsState()
     val httpPostParams by viewModel.httpPostParams.collectAsState()
     val postQxEnabled by viewModel.postQxEnabled.collectAsState()
+    val publishLog by viewModel.publishLog.collectAsState()
+    var showLog by remember { mutableStateOf(false) }
+
+    if (showLog) {
+        PublishLogDialog(
+            entries = publishLog,
+            onClear = { viewModel.clearPublishLog() },
+            onDismiss = { showLog = false },
+        )
+    }
 
     var host by remember { mutableStateOf(connectionParams.host) }
     var port by remember { mutableStateOf(connectionParams.port) }
@@ -179,26 +202,89 @@ fun ShvPane(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = postQxEnabled
             )
-            Button(
-                onClick = {
-                    val params = ShvConnectionParams(host, port, user, password, apiToken, preset)
-                    viewModel.connect(params)
-                },
-                modifier = Modifier.align(Alignment.End),
-                enabled = postQxEnabled
-            ) {
-                Text("Connect")
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+        ) {
+            val errorCount = publishLog.count { it.isError }
+            OutlinedButton(onClick = { showLog = true }) {
+                Text(if (errorCount > 0) "Show log ($errorCount errors)" else "Show log")
             }
-        } else {
-            Button(
-                onClick = { viewModel.disconnect() },
-                modifier = Modifier.align(Alignment.End),
-                enabled = postQxEnabled
-            ) {
-                Text("Disconnect")
+            if (connectionStatus !is ConnectionStatus.Connected) {
+                Button(
+                    onClick = {
+                        val params = ShvConnectionParams(host, port, user, password, apiToken, preset)
+                        viewModel.connect(params)
+                    },
+                    enabled = postQxEnabled
+                ) {
+                    Text("Connect")
+                }
+            } else {
+                Button(
+                    onClick = { viewModel.disconnect() },
+                    enabled = postQxEnabled
+                ) {
+                    Text("Disconnect")
+                }
             }
         }
     }
+}
+
+@Composable
+fun PublishLogDialog(
+    entries: List<PublishLogEntry>,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var errorsOnly by remember { mutableStateOf(false) }
+    val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
+    val shown = entries
+        .filter { !errorsOnly || it.isError }
+        .asReversed()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Publish log") },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = errorsOnly, onCheckedChange = { errorsOnly = it })
+                    Text("Errors only")
+                }
+                if (shown.isEmpty()) {
+                    Text(
+                        if (errorsOnly) "No errors" else "Log is empty",
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                } else {
+                    SelectionContainer {
+                        LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
+                            items(shown) { entry ->
+                                Text(
+                                    text = "${timeFormat.format(Date(entry.timestamp))} [${entry.target}] ${entry.message}",
+                                    color = if (entry.isError) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onSurface,
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+        dismissButton = {
+            TextButton(onClick = onClear, enabled = entries.isNotEmpty()) { Text("Clear") }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
