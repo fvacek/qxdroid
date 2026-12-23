@@ -164,8 +164,16 @@ class ShvClient {
         }
     }
 
-    suspend fun callShvMethod(path: String, method: String, params: RpcValue? = null, userId: String? = null): RpcValue {
+    /** @param userId empty string asks the broker to fill in the ID of the logged-in user */
+    suspend fun callShvMethod(
+        path: String,
+        method: String,
+        params: RpcValue? = null,
+        userId: String? = null,
+        extraMetaData: Map<String, RpcValue> = emptyMap(),
+    ): RpcValue {
         val request = RpcRequest(path, method, params, userId)
+        request.setExtraMetaData(extraMetaData)
         val requestId = request.requestId() ?: throw IllegalStateException("Request has no ID")
         val deferred = CompletableDeferred<RpcResponse>()
 

@@ -289,13 +289,14 @@ class QxService : Service() {
             return
         }
         try {
-            val param = RpcValue.Map(
-                mapOf(
-                    "api_token" to RpcValue.String(apiToken),
-                    "card" to card.toQxReadCard(),
-                )
+            val result = shvClient.callShvMethod(
+                EVENTCTL_SHV_PATH,
+                "pushReadCard",
+                card.toQxReadCard(),
+                // the broker fills the user ID in
+                userId = "",
+                extraMetaData = mapOf(QX_API_TOKEN to RpcValue.String(apiToken)),
             )
-            val result = shvClient.callShvMethod(EVENTCTL_SHV_PATH, "pushReadCard", param)
             Timber.i("Pushed card ${card.cardNumber} to Qx event, result: ${result.toCpon()}")
         } catch (e: Exception) {
             Timber.e(e, "Failed to push card ${card.cardNumber} to Qx event")
@@ -342,5 +343,7 @@ class QxService : Service() {
         private const val CHANNEL_ID = "QxServiceChannel"
         private const val NOTIFICATION_ID = 1
         private const val EVENTCTL_SHV_PATH = "qx/qxeventd/eventctl"
+        // request meta-data key
+        private const val QX_API_TOKEN = "qx_api_token"
     }
 }

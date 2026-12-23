@@ -198,4 +198,14 @@ class ChainPackTest {
         testReadWriteTwist(RpcValue.DateTime(1493832123000, -5400), "8DF182D3308815");
         testReadWriteTwist(RpcValue.DateTime(1493826723923, 0), "8DF1961334BEB4");
     }
+
+    @Test
+    fun testRequestExtraMetaData() {
+        val request = RpcRequest("eventctl", "pushReadCard", RpcValue.Int(1), "")
+        request.setExtraMetaData(mapOf("qx_api_token" to RpcValue.String("tok")))
+        val received = RpcMessage.fromData(request.value.toChainPack())
+        assertEquals("tok", received.value.meta?.get("qx_api_token")?.asString())
+        assertEquals("", received.userId())
+        assertEquals("pushReadCard", received.method())
+    }
 }

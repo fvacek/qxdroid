@@ -99,6 +99,12 @@ open class RpcMessage(
     fun setCallerIds(callerIds: RpcValue?) = setTag(Tag.CallerIds, callerIds)
 
 
+    /** Sets application specific meta-data, which are passed to the called device. */
+    fun setExtraMetaData(metaData: Map<String, RpcValue>) {
+        val mm = checkMeta()
+        metaData.forEach { (key, value) -> mm.insert(key, value) }
+    }
+
     fun getTag(tag: Tag): RpcValue? {
         val mm = checkMeta()
         return mm.get(tag.value)
